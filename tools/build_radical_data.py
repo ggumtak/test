@@ -20,7 +20,7 @@ import sys
 from collections import defaultdict
 
 LIMIT = 12
-UNIT = re.compile(r"^([\^~]?)([^\[\]()]+?)(?:\[([^\]]+)])?(?:\(([^()]*)\))?$")
+UNIT = re.compile(r"^([\^~]?)([^\[\]()]+?)(?:\[([^\]]+)])?(?:\(((?:[^()]|\([가-힣]\))*)\))?$")
 
 
 def radical_name(spec):

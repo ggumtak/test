@@ -1165,10 +1165,7 @@ class LookupActivity : Activity() {
         val items = Array<CharSequence>(kanji.size + 1) { idx ->
             if (idx < kanji.size) {
                 val ch = kanji[idx]
-                val k = KanjiStore.get(ch)
-                val known = k?.hunStd?.ifEmpty { k.hun } ?: ""
-                val hun = contextReading?.meanings?.get(ch)?.takeIf { ContextReading.acceptable(it, known) }
-                    ?: firstHun(ch)
+                val hun = firstHun(ch)
                 SpannableStringBuilder(ch).apply {
                     setSpan(android.text.style.LocaleSpan(locale), 0, ch.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                     if (hun.isNotEmpty()) append("  ·  ").append(hun)
@@ -1263,7 +1260,7 @@ class LookupActivity : Activity() {
         }
         if (kanji.isEmpty()) return
         fun ctxMeaning(ch: String, k: Kanji?) = contextReading?.meanings?.get(ch)
-            ?.takeIf { ContextReading.acceptable(it, k?.hunStd?.ifEmpty { k.hun } ?: "") }
+            ?.takeIf { ContextReading.acceptable(it, k?.hunStd.orEmpty()) }
         if (entryViews.size == kanji.size) {
             // A refill (the saved or the new context reading came): only the 훈음 line and the "단어" reading change,
             // so the rows stay as they are and a stroke order opened under one keeps playing.
@@ -1307,7 +1304,7 @@ class LookupActivity : Activity() {
         val candidates = LinkedHashMap<String, String>()
         for (ch in kanji) {
             val k = KanjiStore.get(ch) ?: continue
-            val hun = k.hunStd.ifEmpty { k.hun }
+            val hun = k.hunStd
             if (ContextReading.choice(hun)) candidates[ch] = ContextReading.candidate(hun, k.gloss)
         }
         val (json, _) = client.json(ContextReading.SYSTEM_PROMPT,
@@ -1325,31 +1322,20 @@ class LookupActivity : Activity() {
         }
     }
 
-    /**
-     * The 훈음 line: the standard 훈음 (hunStd: 消 → 사라질 소), else libhangul's list. When there are several (樂 →
-     * 즐길 락, 노래 악), the one for this sentence ([ctxMeaning], picked by Claude among them) comes first in the
-     * accent colour.
-     */
+    /** A live or cached context answer may highlight an exact dictionary item in place. */
     private fun meaningText(k: Kanji?, ctxMeaning: String?): CharSequence {
-        val s = SpannableStringBuilder()
-        if (ctxMeaning != null) {
-            s.append(ctxMeaning)
-            s.setSpan(ForegroundColorSpan(pal.accent), 0, s.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        val labels = k?.hunStd.orEmpty()
+        if (labels.isEmpty()) return "네이버 사전에서 확인"
+        val text = SpannableStringBuilder()
+        for (label in labels.split(", ")) {
+            if (text.isNotEmpty()) text.append(", ")
+            val start = text.length
+            text.append(label)
+            if (label == ctxMeaning) {
+                text.setSpan(ForegroundColorSpan(pal.accent), start, text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
         }
-        val list = k?.hunStd?.ifEmpty { k.hun } ?: ""
-        val items = list.split(", ", " / ").map { it.trim() }.filter { it.isNotEmpty() && it != ctxMeaning }
-        for (item in items) {
-            if (s.isNotEmpty()) s.append(", ")
-            s.append(item)
-        }
-        if (s.isEmpty()) s.append(when {
-            k == null -> "사전에 없는 한자"
-            k.kokuji -> "일본 국자"
-            // 捗, 丼: no Korean 훈음 in either list. The 뜻 line below says what it means, so no English here.
-            k.gloss.isNotEmpty() -> "한국 훈음 없음"
-            else -> k.meanings.ifEmpty { "한국 훈음 없음" }
-        })
-        return s
+        return text
     }
 
     /** What a refill changes in a kanji row (the 훈음 line, the "단어" reading), and its stroke-order panel. */
@@ -1506,7 +1492,7 @@ class LookupActivity : Activity() {
             val old = listOfNotNull(
                 k.gloss.takeIf { it.isNotEmpty() }?.let { "뜻 $it" },
                 k.variant.takeIf { it.isNotEmpty() }?.let { "정자 $it" },
-                "일본 국자".takeIf { k.kokuji && (k.hunStd.isNotEmpty() || k.hun.isNotEmpty()) },
+                "일본 국자".takeIf { k.kokuji },
             ).joinToString(DOT)
             if (old.isNotEmpty()) col.addView(label(old, 13f, pal.sub).apply {
                 japanese()
@@ -2232,7 +2218,7 @@ class LookupActivity : Activity() {
     private fun firstHun(ch: String): String {
         if (ch.isEmpty()) return ""
         val k = KanjiStore.get(ch) ?: return ""
-        return k.hunStd.ifEmpty { k.hun }.split(", ", " / ").firstOrNull { it.isNotBlank() }?.trim().orEmpty()
+        return k.hunStd.split(", ", " / ").firstOrNull { it.isNotBlank() }?.trim().orEmpty()
     }
 
     /**

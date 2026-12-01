@@ -6,7 +6,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ASSETS = os.path.join(HERE, "..", "..", "..", "..", "app", "src", "main", "assets")
 LABELS = {"상형": "그림", "지사": "기호", "회의": "뜻+뜻", "형성": "뜻+소리", "회의 겸 형성": "뜻+소리", "가차": "빌린 글자",
           "국자": "일본에서 만든 글자", "생략형": "줄인 글자", "불명": "유래 불확실"}
-UNIT = re.compile(r"^([\^~]?)([^\[\]()]+?)(?:\[([^\]]+)])?(?:\(([^()]*)\))?$")
+UNIT = re.compile(r"^([\^~]?)([^\[\]()]+?)(?:\[([^\]]+)])?(?:\(((?:[^()]|\([가-힣]\))*)\))?$")
 # A 구성 note that names a shape, not a thing (黃을 줄인 꼴): any picturable word may stand for that part.
 SHAPE_NOTE = re.compile(r"꼴|부분|모양|왼쪽|오른쪽|위쪽|아래쪽|윗부분|아랫부분|획|점|조각|글자|대신|풀이|의견|본래|안쪽")
 PAIR = re.compile(r"([가-힣·]+)\(([^()가-힣]{1,8})\)")

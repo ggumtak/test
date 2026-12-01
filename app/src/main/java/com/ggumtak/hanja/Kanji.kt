@@ -17,11 +17,7 @@ data class Kanji(
     val english: String,
     val gloss: String = "",
     val englishKo: String = "",
-    /**
-     * The standard Korean 훈음, as 한국어문회 lists it and Korean dictionaries head the entry (消 → 사라질 소, 所 → 바 소,
-     * 樂 → 즐길 락, 노래 악, 좋아할 요); empty when that list does not have the character. Never a composed one:
-     * what the kanji means in Japanese is [gloss]'s job.
-     */
+    /** Offline Naver reading labels. Empty when the source has no verified label. */
     val hunStd: String = "",
 ) {
     /** Made in Japan (働, 込): no Korean reading exists. */

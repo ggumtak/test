@@ -89,7 +89,7 @@ object VocabNote {
     fun kanjiFacts(kanji: List<Kanji>): String = kanji.joinToString("\n") { k ->
         listOfNotNull(
             k.ch,
-            (k.hunStd.ifEmpty { k.hun }).takeIf { it.isNotEmpty() }?.let { "훈음 $it" },
+            k.hunStd.takeIf { it.isNotEmpty() }?.let { "훈음 $it" },
             k.on.takeIf { it.isNotEmpty() }?.let { "on $it" },
             k.kun.takeIf { it.isNotEmpty() }?.let { "kun $it" },
             k.strokes.takeIf { it > 0 }?.let { "$it strokes" },
@@ -114,6 +114,7 @@ Write every field of a new note for the user's word so that it renders exactly l
 - Example-sentence fields: use Sentence when given (trimmed to the one sentence), with an accurate Korean translation, formatted like the examples. Without Sentence, write one short natural sentence.
 - Use "" for: audio, images and other media (never write <audio>, [sound:] or a file name); IDs, hashes, versions, dates and counters; fields used only by Korean-to-Japanese recall or audio cards (names with Recall, Audio, Sound, Voice); fields whose names start with Retired; fields empty in every example; anything you cannot know.
 - Pitch accent: never write it, nor any data-pitch-* markup; pitch fields are "".
+- Only quote Korean 훈음 explicitly listed for this character in Kanji facts. Omit missing 훈음.
 - Kanji details (meanings, 훈음, readings, strokes): take them from "Kanji facts" in the user's message when given; leave out components, radicals and etymology unless you are sure.
 - A JLPT level field: the word's usual level in the examples' format, or "" when unsure.
 - Never invent facts. When unsure of a nuance, leave it out.
