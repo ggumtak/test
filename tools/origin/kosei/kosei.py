@@ -21,7 +21,7 @@ A spec starting with "!" is written freely, for the few kanji whose KanjiVG part
 import re
 
 ROLES = ("뜻", "소리", "뜻·소리", "모양", "기호")
-UNIT = re.compile(r"^(?P<shape>[^\[\]()]+?)(?:\[(?P<role>[^\]]+)\])?(?:\((?P<note>[^()]*)\))?$")
+UNIT = re.compile(r"^(?P<shape>[^\[\]()]+?)(?:\[(?P<role>[^\]]+)\])?(?:\((?P<note>(?:[^()]|\([가-힣]\))*)\))?$")
 KATA = re.compile(r"^[ァ-ヺー]+$")
 # Words the learner does not know (the same list the app's test keeps out of the 유래).
 JARGON = ["신자체", "정자", "說文", "설문", "갑골", "금문", "본자", "이체", "속자", "가차", "생략형", "회의", "형성",

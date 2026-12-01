@@ -90,28 +90,12 @@
   ↑↓ 스크롤, Tab·Enter로 나머지 모든 항목, / 안내. 질문 입력 중에는 Enter 보내기, Esc 입력 끝내기만 가로챕니다.
 - 같은 날 고친 것: 머리줄의 '한' 상자가 글자 기준선 맞춤 때문에 아래로 밀려 아래 테두리가 잘리던 문제(`isBaselineAligned = false`).
 
-## 훈음: 사전에 있는 것만 (2026-11-18)
+## 한국어 훈음 (2026-12-02)
 
-카드가 消를 "사라질 소, 꺼질 소"로 보여 주었는데, 네이버 한자사전에는 "사라질 소"뿐입니다(사용자 지적). 원인은 11월 3일에
-넣은 훈음 열입니다. "일본어 쓰임에 자연스러운 훈음을 앞에" 두려고 Claude가 썼고, 사전과 대조하는 검사가 없었습니다.
-
-- 보이던 훈음 3,002개(상용한자 2,136자) 중 **573개(535자)는 한국어문회 목록에도 libhangul 사전에도 없는 말**이었습니다
-  (英 영국 영, 本 책 본, 安 쌀 안, 円 엔 엔, 欧 유럽 구). 452개는 libhangul에만 있고 사전의 머리 훈음이 아닙니다(消 꺼질 소).
-  448자는 맨 앞 훈음이 한국어문회의 대표 훈음이 아니었습니다(所 곳 소 ← 바 소).
-- 이제 훈음 줄에는 **한국어문회 배정한자의 대표 훈음만** 나옵니다(`tools/hun/build_hun.py` → `tools/hun/hun.tsv`, 6,262자:
-  상용한자 2,122자와 그 밖의 4,140자). 네이버 한자사전의 머리 훈음과 같은 기준입니다. 신자체는 옛 글자의 훈음을 씁니다
-  (体 → 體 몸 체, 駅 → 驛 역 역, 弁 → 辨·辯·瓣). 훈음을 지어 쓰는 단계는 없습니다. 일본어에서의 뜻은 그 아래 '뜻' 줄이 맡습니다.
-- 그 목록에 없는 상용한자 14자(挨 卸 嚇 込 拶 裾 捗 働 栃 丼 匂 肘 塀 枠)는 libhangul의 훈음을 그대로 보이고, 그것도 없으면
-  "일본에서 만든 한자(국자)"(込 働 枠) 또는 "한국 훈음 자료 없음"(捗 丼)이라고 씁니다.
-- 문장에 맞는 훈음을 붉게 앞에 두는 기능은 훈음이 둘 이상인 한자(楽 즐길 락·노래 악·좋아할 요, 悪 악할 악·미워할 오)에만
-  씁니다. 하나뿐이면 고를 것이 없어 묻지 않습니다.
-- 예전 자료(`tools/gloss/hun*.tsv`)는 지웠습니다. 유래·외우기 글은 그대로입니다(훈음 형식이 아닌 풀이글).
-- **구성 줄의 부품 이름도 표준 훈음으로**(2026-11-19, 사용자 지시): 훈음 꼴로 적힌 부품 이름 845개 가운데 232개(232자, 120종)가
-  표준이 아니었습니다(反 반대할 반 → 돌이킬 반, 令 명령할 령 → 하여금 령, 方 방향 방 → 모 방; 98개는 어느 사전에도 없던 말).
-  `tools/origin/kosei/merge.py`가 마지막 단계에서 `tools/hun/part_names.py`의 규칙으로 바꾸므로, 뒤에 어떤 원고가 들어와도
-  되돌아가지 않습니다(`PartsTest.shippedPartNamesAreStandardHun`, `ship_check.py`). 훈음 꼴이 아닌 이름(물, 사람, 者를 줄인 꼴)과
-  표준 목록에 없는 부품 34개(隹 새 추 등, libhangul의 훈음)는 그대로입니다. 외우기는 바꾸지 않았습니다: 예전 이름으로 부품을
-  부르는 159줄(仮 "반대(反)로")은 `tools/hun/memo-old-names.tsv`에 있습니다.
+카드에는 네이버 한자사전에서 수집한 훈음만 표시합니다. 오프라인 자료는
+rutopio/Korean-Name-Hanja-Charset의 인명용 한자 색인에 기반하므로 일부 글자와 부음이 빠질 수 있습니다.
+貸에는 사용자가 확인한 부음 ‘틀릴 특’을 함께 싣습니다. 신자체는 기존에 검토한 한국 자형에 연결합니다.
+수록되지 않은 글자는 ‘사전 ↗’에서 원문을 확인할 수 있습니다. 문맥에 맞는 항목은 원래 위치에서 색으로 표시합니다.
 
 ## 훈음·구성 이름·같은 부수 검수 (2026-11-19)
 
@@ -435,9 +419,8 @@ push할 때마다 GitHub Actions가 서명된 APK를 만들어 이 저장소의 
 
 - KANJIDIC2 — © Electronic Dictionary Research and Development Group, CC BY-SA 4.0 (일본어 읽기·획수·영어 뜻)
 - JMdict — © Electronic Dictionary Research and Development Group, CC BY-SA 4.0 (단어 읽기)
-- 한국어문회 급수별 배정한자의 대표 훈음 — © 한국어문회; rycont/hanja-grade-dataset의 `hanja.csv`(hanja.re.kr의 xls를 옮긴 것)에서
-  읽음. 원본 표는 저장소에 두지 않고, 앱이 쓰는 글자의 훈음만 `tools/hun/hun.tsv`에 있습니다 (카드의 훈음 줄)
-- libhangul 한자 사전(`data/hanja/hanja.txt`) — © Choe Hwanjin, BSD 3-Clause (위 목록에 없는 글자의 한국 훈음)
+- 한국어 훈음 — 네이버 한자사전에서 수집한 [Korean-Name-Hanja-Charset](https://github.com/rutopio/Korean-Name-Hanja-Charset), MIT. 가져오기와 출처 버전은 `tools/hun/build_hun.py`에 있습니다.
+- libhangul 한자 사전 — © Choe Hwanjin, BSD 3-Clause (자형 대응 및 이전 데이터 대조)
 - Unicode Unihan Database — Unicode License (신자체 → 정자 대응, KANJIDIC2에 없는 글자의 부수 번호)
 - KanjiVG — © Ulrich Apel, CC BY-SA 3.0 (획순, 부품, 부수·소리 부분 표시, 펜 선 획) — https://kanjivg.tagaini.net
 - AnimCJK `graphicsJa.txt` — © FM&SH, Arphic PL KaitiM 글꼴에서 파생, Arphic Public License (붓글씨 획 외곽선과 시작점) —

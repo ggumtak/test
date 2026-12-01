@@ -317,7 +317,7 @@ object Kosei {
         val pieces: List<String> get() = shape.split('+').filter { it.isNotEmpty() }
     }
 
-    private val UNIT = Regex("""^([\^~]?)([^\[\]()]+?)(?:\[([^\]]+)])?(?:\(([^()]*)\))?$""")
+    private val UNIT = Regex("""^([\^~]?)([^\[\]()]+?)(?:\[([^\]]+)])?(?:\(((?:[^()]|\([가-힣]\))*)\))?$""")
 
     /** The units, or null when the line is empty or malformed (the card then builds the line itself). */
     fun parse(spec: String): List<Unit>? {

@@ -78,8 +78,10 @@ class KanjiTest {
         val missing = file.readLines().map { it.split('\t') }
             .filter { it.size >= 9 && it[6].toIntOrNull() in 1..8 && it[8].isEmpty() }.map { it[0] }
         assertEquals(emptyList<String>(), missing)
-        // The standard 훈음 (한국어문회), what the Naver 한자사전 heads the entry with: 消 is 사라질 소 and nothing else
-        // (2026-11-18: the card said "사라질 소, 꺼질 소"; 꺼질 소 is no dictionary's headline, and 573 others stood in none).
+        val loan = k("貸").hunStd
+        assertEquals("빌릴 대, 틀릴 특", loan)
+        assertTrue(!ContextReading.acceptable("뀔 대", loan))
+        assertTrue(ContextReading.acceptable("틀릴 특", loan))
         assertEquals("사라질 소", k("消").hunStd)
         assertEquals("바 소", k("所").hunStd)
         assertEquals("근본 본", k("本").hunStd)
@@ -88,18 +90,20 @@ class KanjiTest {
         assertEquals("역 역", k("駅").hunStd)           // from 驛
         assertEquals("몸 체", k("体").hunStd)           // from 體, not 体's own 용렬할 분
         assertEquals("입술 순", k("唇").hunStd)         // from 脣; 唇 itself is 놀랄 진 in Korea
-        assertEquals("즐길 락, 노래 악, 좋아할 요", k("楽").hunStd)
+        assertEquals("즐길 락(낙), 노래 악, 좋아할 요", k("楽").hunStd)
         assertEquals(k("叱").hunStd, k("𠮟").hunStd)
-        // The list writes 오른(쪽): the brackets complete the word, and dropping them left "오른 우" (2026-11-19 review).
-        assertEquals("오를 우, 오른쪽 우", k("右").hunStd)
-        // The 상용한자 that list does not have: the card falls back to libhangul's 훈음 or says there is none.
-        val noHun = file.readLines().map { it.split('\t') }
-            .filter { it.size >= 9 && it[6].toIntOrNull() in 1..8 && it.getOrElse(10) { "" }.isEmpty() }.map { it[0] }
-        assertEquals("挨卸嚇込拶裾捗働栃丼匂肘塀枠".map { it.toString() }.toSet(), noHun.toSet())
-        // Each item is "훈 음" in Hangul: no bracketed hanja, no notes.
-        val odd = file.readLines().map { it.split('\t') }.filter { it.size > 10 }
-            .filter { !Regex("[가-힣]+( [가-힣]+)*(, [가-힣]+( [가-힣]+)*)*|").matches(it[10]) }.map { it[0] }
-        assertEquals(emptyList<String>(), odd)
+        assertEquals("오른쪽 우", k("右").hunStd)
+        assertEquals("쇠 금, 성씨 김", k("金").hunStd)
+        assertEquals("", k("働").hunStd)
+        val unverified = k("働").copy(hun = "미확인 동")
+        assertTrue("미확인 동" !in KanjiText.cardFacts(listOf(unverified)) { null })
+        assertTrue("미확인 동" !in VocabNote.kanjiFacts(listOf(unverified)))
+        // Every shipped headline must match the imported dictionary for this exact character.
+        val dictionary = listOf("../tools/hun/hun.tsv", "tools/hun/hun.tsv").map(::File).first { it.exists() }
+            .readLines().associate { line -> line.split('\t').let { it[0] to it[1] } }
+        val shipped = file.readLines().mapNotNull(Kanji::parse).filter { it.hunStd.isNotEmpty() }
+            .associate { it.ch to it.hunStd }
+        assertEquals(dictionary, shipped)
         assertEquals("갈림길 기", k("岐").hun.substringBefore(","))
     }
 }
