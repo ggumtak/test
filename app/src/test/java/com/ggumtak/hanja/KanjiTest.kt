@@ -101,6 +101,7 @@ class KanjiTest {
         assertEquals("늦을 만", k("晩").hunStd)
         assertEquals("기릴 포, 모을 부", k("褒").hunStd)
         assertEquals("상고할 계, 조아릴 계", k("稽").hunStd)
+        assertEquals("간할 간", k("諌").hunStd)
         // Every 상용한자 (grade 1..6, 8) and 인명용한자 (grade 9..10) now has a verified Naver 훈음.
         val missingJoyo = file.readLines().mapNotNull(Kanji::parse)
             .filter { (it.grade in 1..6 || it.grade == 8) && it.hunStd.isEmpty() }.map { it.ch }

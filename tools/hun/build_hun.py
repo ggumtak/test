@@ -43,6 +43,15 @@ def load_forms():
     )
 
 
+def merge_extra(entries, equivalents, overwrite=False):
+    for ch, items in load_extra().items():
+        normalized = unicodedata.normalize("NFC", ch)
+        if normalized != ch:
+            equivalents[ch] = normalized
+        if overwrite or normalized not in entries:
+            entries[normalized] = items
+
+
 def write_hun(entries, equivalents):
     forms = equivalents | load_forms()
     rows = []
@@ -51,13 +60,8 @@ def write_hun(entries, equivalents):
         labels = dict.fromkeys(
             item for form in source_chars for item in entries.get(unicodedata.normalize("NFC", form), [])
         )
-        if not labels and ch in entries:
-            labels = dict.fromkeys(entries[ch])
-            source_label = ""
-        else:
-            source_label = forms.get(ch, "")
         if labels:
-            rows.append("\t".join([ch, ", ".join(labels), source_label]))
+            rows.append("\t".join([ch, ", ".join(labels), forms.get(ch, "")]))
     (HERE / "hun.tsv").write_text("\n".join(rows) + "\n", encoding="utf-8")
     return len(rows)
 
@@ -105,26 +109,23 @@ def build(source):
         raise ValueError("Recheck the 貸 dictionary entry before updating")
     if "틀릴 특" not in entries["貸"]:
         entries["貸"].append("틀릴 특")
-    for ch, items in load_extra().items():
-        entries.setdefault(unicodedata.normalize("NFC", ch), items)
+    merge_extra(entries, equivalents, overwrite=False)
     write_hun(entries, equivalents)
 
 
 def apply_extra():
     entries = {}
     equivalents = {}
-    forms = load_forms()
     for line in (HERE / "hun.tsv").read_text(encoding="utf-8").splitlines():
         f = line.split("\t")
         if len(f) < 2 or not f[0]:
             continue
         ch, label = f[0], f[1]
         src = f[2] if len(f) >= 3 else ""
-        if src and ch not in forms:
+        if src and src == unicodedata.normalize("NFC", ch):
             equivalents[ch] = src
         entries[ch] = [item.strip() for item in label.split(", ") if item.strip()]
-    for ch, items in load_extra().items():
-        entries.setdefault(ch, items)
+    merge_extra(entries, equivalents, overwrite=True)
     hun_count = write_hun(entries, equivalents)
     kanji_count = sync_kanji_tsv()
     print(f"hun.tsv: {hun_count} rows, kanji.tsv: {kanji_count} rows")
