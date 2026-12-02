@@ -1323,9 +1323,9 @@ class LookupActivity : Activity() {
     }
 
     /** A live or cached context answer may highlight an exact dictionary item in place. */
-    private fun meaningText(k: Kanji?, ctxMeaning: String?): CharSequence {
+    private fun meaningText(ch: String, k: Kanji?, ctxMeaning: String?): CharSequence {
         val labels = k?.hunStd.orEmpty()
-        if (labels.isEmpty()) return "네이버 사전에서 확인"
+        if (labels.isEmpty()) return Kanji.fallbackHeadline(k, PartsStore.radicalLabel(ch))
         val text = SpannableStringBuilder()
         for (label in labels.split(", ")) {
             if (text.isNotEmpty()) text.append(", ")
@@ -1383,7 +1383,7 @@ class LookupActivity : Activity() {
     }
 
     private fun updateEntry(e: EntryViews, inWord: String?, ctxMeaning: String?) {
-        val meaning = meaningText(e.k, ctxMeaning)
+        val meaning = meaningText(e.ch, e.k, ctxMeaning)
         e.meaning.text = meaning
         e.english?.visibility = if (meaning.toString() != e.k?.meanings) View.VISIBLE else View.GONE
         e.wordSlot.removeAllViews()
@@ -1492,7 +1492,7 @@ class LookupActivity : Activity() {
             val old = listOfNotNull(
                 k.gloss.takeIf { it.isNotEmpty() }?.let { "뜻 $it" },
                 k.variant.takeIf { it.isNotEmpty() }?.let { "정자 $it" },
-                "일본 국자".takeIf { k.kokuji },
+                "일본 국자".takeIf { k.kokuji && (k.hunStd.isNotEmpty() || PartsStore.radicalLabel(ch) != null) },
             ).joinToString(DOT)
             if (old.isNotEmpty()) col.addView(label(old, 13f, pal.sub).apply {
                 japanese()

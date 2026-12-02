@@ -404,7 +404,7 @@ class MainActivity : Activity() {
                 "• 음독·훈독·획수·영문 뜻: KANJIDIC2 (EDRDG, CC BY-SA 4.0)\n" +
                 "• 단어 읽기: JMdict (EDRDG, CC BY-SA 4.0)\n" +
                 "• 읽기 순서·예시 단어: 상용한자표(2010), JMdict, Jonathan Waller JLPT 단어 목록 (CC BY), 한국어 뜻 작성·검토\n" +
-                "• 한국 훈음: 네이버 한자사전 수집 자료 (rutopio/Korean-Name-Hanja-Charset, MIT)\n" +
+                "• 한국 훈음: 네이버 한자사전 (rutopio/Korean-Name-Hanja-Charset, MIT + 미수록 상용·인명·부수 보완)\n" +
                 "• 획 그림(붓 외곽선): AnimCJK (Arphic PL KaitiM 파생, Arphic Public License)\n" +
                 "• 부품·소리·획순: KanjiVG (Ulrich Apel, CC BY-SA 3.0)\n" +
                 "• 부수 분류·이름: KANJIDIC2, Kanjium (CC BY-SA 4.0)\n" +

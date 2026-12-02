@@ -141,6 +141,18 @@ data class Radical(
             all.filter { it.form == form && it.meaning.isNotEmpty() }.map { it.meaning }.distinct().singleOrNull()
 
         /**
+         * The Korean radical name(s) of [form] (丬 → 장수장변, 𠆢 → 사람 인), preferring standalone entries over
+         * position-specific ones; null when [form] is not a listed radical shape.
+         */
+        fun labelOf(all: List<Radical>, form: String): String? {
+            if (form.isEmpty()) return null
+            val mine = all.filter { it.form == form && it.korean.isNotEmpty() }
+            if (mine.isEmpty()) return null
+            val standalone = mine.filter { it.position.isEmpty() }.ifEmpty { mine }
+            return standalone.map { it.korean }.distinct().joinToString(" · ")
+        }
+
+        /**
          * The name to show for radical [number] drawn as [form] at [position]: that form at that position, else that
          * form anywhere, else the radical's main line (its first), whose form is then shown instead.
          */
