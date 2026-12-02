@@ -85,6 +85,13 @@ class PartsTest {
         assertEquals("水", Radical.find(all, 85, "氺", "bottom")!!.form)
         assertEquals("水", Radical.find(all, 85, "", "")!!.form)
         assertNull(Radical.find(all, 3, "丶", ""))
+        // Radical label lookup by shape prefers standalone rows and joins distinct position-only names.
+        val withPos = all + Radical.parseAll("163\t阝\tright\tおおざと\t우부방\t고을·마을\n170\t阝\tleft\tこざとへん\t좌부변\t언덕\n")
+        assertEquals("사람 인", Radical.labelOf(withPos, "人"))
+        assertEquals("삼수변", Radical.labelOf(withPos, "氵"))
+        assertEquals("우부방 · 좌부변", Radical.labelOf(withPos, "阝"))
+        assertNull(Radical.labelOf(withPos, "漢"))
+        assertNull(Radical.labelOf(withPos, ""))
     }
 
     @Test
@@ -309,6 +316,7 @@ class PartsTest {
         val hun = Regex("[가-힣]+( [가-힣]+)* [가-힣]")
         val bad = ArrayList<String>()
         var checked = 0
+        val plainPhrases = setOf("癶" to "두 발")
         for (line in asset("origin.tsv").readLines()) {
             val ch = line.substringBefore('\t')
             val o = Origin.parse(line.substringAfter('\t')) ?: continue
@@ -320,6 +328,7 @@ class PartsTest {
                 if (std.isEmpty()) continue
                 val sounds = (std + k.hun.split(", ", " / ").map { it.trim() }.filter { hun.matches(it) }).map { it.last() }
                 for (name in u.note.split(" · ", ", ").map { it.trim() }) {
+                    if ((u.shape to name) in plainPhrases) continue
                     if (!hun.matches(name) || name.last() !in sounds) continue
                     checked++
                     if (name !in std) bad.add("$ch: ${u.shape}($name) ≠ ${k.hunStd}")

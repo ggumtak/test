@@ -43,5 +43,16 @@ data class Kanji(
             return Kanji(f[0], f[1], f[2], f[3], f[4], f[5].toIntOrNull() ?: 0, f[6].toIntOrNull() ?: 0, f[7],
                 f.getOrElse(8) { "" }, f.getOrElse(9) { "" }, f.getOrElse(10) { "" })
         }
+
+        /**
+         * Headline when [Kanji.hunStd] has no verified Naver 훈음: a radical shape uses its Korean radical name,
+         * Japanese kokuji says "일본 국자", an unlisted character says "사전에 없는 한자", otherwise "한국 훈음 없음".
+         */
+        fun fallbackHeadline(k: Kanji?, radicalLabel: String? = null): String = when {
+            !radicalLabel.isNullOrEmpty() -> "$radicalLabel (부수)"
+            k == null -> "사전에 없는 한자"
+            k.kokuji -> "일본 국자"
+            else -> "한국 훈음 없음"
+        }
     }
 }

@@ -53,6 +53,10 @@ def standard_name(part, name):
     old_sound = {"㐮":"양", "㕣":"연", "乇":"탁", "兑":"태", "兹":"자", "劦":"협",
                  "厷":"굉", "叚":"가", "咅":"부", "喿":"조", "垔":"인", "菐":"복",
                  "戠":"창", "陏":"달", "𢦏":"재"}
+    # Plain descriptions whose last syllable coincides with the part's Korean sound (癶 등질 발 vs "두 발" two feet).
+    plain_phrases = {("癶", "두 발")}
+    if (part, name) in plain_phrases:
+        return name
     sounds = {x.split("(")[0][-1] for x in s + l}
     if not HUN.fullmatch(name) or (name[-1] not in sounds and name[-1] != old_sound.get(part)):
         return name

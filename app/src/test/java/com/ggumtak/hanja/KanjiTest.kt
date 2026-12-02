@@ -94,8 +94,21 @@ class KanjiTest {
         assertEquals(k("叱").hunStd, k("𠮟").hunStd)
         assertEquals("오른쪽 우", k("右").hunStd)
         assertEquals("쇠 금, 성씨 김", k("金").hunStd)
-        assertEquals("", k("働").hunStd)
-        val unverified = k("働").copy(hun = "미확인 동")
+        assertEquals("돼지해머리 두", k("亠").hunStd)
+        assertEquals("깃 우", k("羽").hunStd)
+        assertEquals("일할 동", k("働").hunStd)
+        assertEquals("가둘 수", k("囚").hunStd)
+        assertEquals("늦을 만", k("晩").hunStd)
+        assertEquals("기릴 포, 모을 부", k("褒").hunStd)
+        assertEquals("상고할 계, 조아릴 계", k("稽").hunStd)
+        // Every 상용한자 (grade 1..6, 8) and 인명용한자 (grade 9..10) now has a verified Naver 훈음.
+        val missingJoyo = file.readLines().mapNotNull(Kanji::parse)
+            .filter { (it.grade in 1..6 || it.grade == 8) && it.hunStd.isEmpty() }.map { it.ch }
+        assertEquals(emptyList<String>(), missingJoyo)
+        val missingJinmei = file.readLines().mapNotNull(Kanji::parse)
+            .filter { it.grade in 9..10 && it.hunStd.isEmpty() }.map { it.ch }
+        assertEquals(emptyList<String>(), missingJinmei)
+        val unverified = k("働").copy(hun = "미확인 동", hunStd = "")
         assertTrue("미확인 동" !in KanjiText.cardFacts(listOf(unverified)) { null })
         assertTrue("미확인 동" !in VocabNote.kanjiFacts(listOf(unverified)))
         // Every shipped headline must match the imported dictionary for this exact character.
@@ -105,5 +118,16 @@ class KanjiTest {
             .associate { it.ch to it.hunStd }
         assertEquals(dictionary, shipped)
         assertEquals("갈림길 기", k("岐").hun.substringBefore(","))
+    }
+
+    @Test
+    fun fallbackHeadlineUsesRadicalOrKokujiInsteadOfGenericPrompt() {
+        val kokuji = Kanji.parse("働\t\t\tドウ\tはたら.く\t13\t4\twork; (kokuji)")!!
+        val rare = Kanji.parse("㐆\t\t\t\t\t6\t\tto follow")!!
+        assertEquals("대죽머리 (부수)", Kanji.fallbackHeadline(null, "대죽머리"))
+        assertEquals("여덟 팔 (부수)", Kanji.fallbackHeadline(rare, "여덟 팔"))
+        assertEquals("일본 국자", Kanji.fallbackHeadline(kokuji, null))
+        assertEquals("사전에 없는 한자", Kanji.fallbackHeadline(null, null))
+        assertEquals("한국 훈음 없음", Kanji.fallbackHeadline(rare, null))
     }
 }
