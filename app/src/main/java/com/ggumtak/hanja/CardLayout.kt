@@ -30,6 +30,20 @@ object CardLayout {
     /** [split]: text and pane side by side; [paneDp]: the side of the pane's drawing (0 for one column). */
     data class Choice(val split: Boolean, val paneDp: Int)
 
+    /**
+     * Where the text scrolls to so that a part at [top], [height] tall, shows in the [viewport] scrolled to
+     * [scrollY]: all of it with the least movement when it fits, from its top when it is taller; null when it
+     * already shows.
+     */
+    fun revealY(top: Int, height: Int, scrollY: Int, viewport: Int): Int? {
+        val bottom = top + height
+        return when {
+            top >= scrollY && bottom <= scrollY + viewport -> null
+            height >= viewport || top < scrollY -> top
+            else -> bottom - viewport
+        }
+    }
+
     fun choose(widthDp: Int, heightDp: Int, keyboard: Boolean): Choice {
         val one = Choice(false, 0)
         if (keyboard || widthDp < SPLIT_WIDTH || heightDp < MIN_HEIGHT) return one
