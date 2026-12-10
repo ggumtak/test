@@ -17,7 +17,6 @@ import android.text.TextPaint
 import android.text.TextUtils
 import android.text.method.LinkMovementMethod
 import android.text.style.ClickableSpan
-import android.graphics.Rect
 import android.graphics.Typeface
 import android.text.style.ForegroundColorSpan
 import android.text.style.LeadingMarginSpan
@@ -417,6 +416,10 @@ class LookupActivity : Activity() {
             val ch = drawableKanji[strokeKey.mod(drawableKanji.size)]
             strokeKey++
             showStrokes(ch, play = true)
+            // The text follows the pane: the row of the kanji being written comes to the top.
+            entryViews.firstOrNull { it.ch == ch && it.box.isShown }?.let {
+                scroll.smoothScrollTo(0, offsetIn(it.box, body))
+            }
             return
         }
         val drawn = entryViews.filter { it.box.isShown && it.hasStrokes }
@@ -426,10 +429,10 @@ class LookupActivity : Activity() {
         val parts = drawable(e.ch) ?: return
         if (e.panel.visibility == View.VISIBLE) {
             (e.panel.getChildAt(0) as? KanjiStrokeView)?.play()
+            reveal(e.panel)
         } else {
             openPanel(e.ch, parts, e.panel, play = true)
         }
-        scroll.post { scroll.smoothScrollTo(0, offsetIn(e.box, body)) }
     }
 
     /** The card's outer frame: absorbs initial/non-Tab keyboard focus silently without showing a focus ring. */
@@ -930,6 +933,18 @@ class LookupActivity : Activity() {
             }
         } else {
             scroll.smoothScrollTo(0, offsetIn(e.box, body))
+        }
+    }
+
+    /**
+     * Scrolls the text to [v], a part just opened in it (a stroke order under its row, a comparison), once it is
+     * laid out: it often opens under the visible part, a long row away from the tap or key that opened it.
+     */
+    private fun reveal(v: View) {
+        scroll.post {
+            if (!v.isShown) return@post
+            val y = CardLayout.revealY(offsetIn(v, body), v.height, scroll.scrollY, scroll.height) ?: return@post
+            scroll.smoothScrollTo(0, y)
         }
     }
 
@@ -1595,8 +1610,7 @@ class LookupActivity : Activity() {
         syncLeftStates()
         if (play) {
             big.play()
-            // Bring the panel into view: it opens below the row, often under the visible part.
-            panel.post { panel.requestRectangleOnScreen(Rect(0, 0, panel.width, panel.height), false) }
+            reveal(panel)
         }
     }
 
@@ -1900,7 +1914,7 @@ class LookupActivity : Activity() {
                         if (box.childCount == 0) buildSimilar(ch, alike, box)
                         box.visibility = View.VISIBLE
                         valueView.text = openSimilar
-                        box.post { box.requestRectangleOnScreen(Rect(0, 0, box.width, box.height), false) }
+                        reveal(box)
                     }
                 })
                 col.addView(box, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
@@ -2366,7 +2380,7 @@ class LookupActivity : Activity() {
         }
         if (box.childCount == 0) buildCompare(ch, k, p, family, box)
         box.visibility = View.VISIBLE
-        box.post { box.requestRectangleOnScreen(Rect(0, 0, box.width, box.height), false) }
+        reveal(box)
     }
 
     /**

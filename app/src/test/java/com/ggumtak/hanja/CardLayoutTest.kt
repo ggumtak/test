@@ -30,4 +30,17 @@ class CardLayoutTest {
             if (c.split) assertTrue("$w x $h", w - 56 - (c.paneDp + 32) >= CardLayout.TEXT_MIN)
         }
     }
+
+    @Test
+    fun revealsAnOpenedPart() {
+        // In view already: the text stays.
+        assertEquals(null, CardLayout.revealY(top = 300, height = 200, scrollY = 250, viewport = 500))
+        // Under the visible part: just far enough for its bottom to show.
+        assertEquals(700, CardLayout.revealY(top = 1000, height = 200, scrollY = 0, viewport = 500))
+        // Cut by the bottom edge: the same.
+        assertEquals(100, CardLayout.revealY(top = 450, height = 150, scrollY = 0, viewport = 500))
+        // Above the visible part, or taller than it: from its top.
+        assertEquals(100, CardLayout.revealY(top = 100, height = 200, scrollY = 400, viewport = 500))
+        assertEquals(1000, CardLayout.revealY(top = 1000, height = 600, scrollY = 0, viewport = 500))
+    }
 }
