@@ -49,8 +49,12 @@ import java.util.Locale
 class LookupActivity : Activity() {
     private companion object {
         const val DOT = " · "
-        /** Set on a card opened from another card (a kanji tapped in 확장 or 닮은꼴): the header shows "←". */
+        /** Set on a card opened from another card (a kanji tapped in 구성, 확장 or 닮은꼴): the header shows "←". */
         const val EXTRA_FROM_CARD = "com.ggumtak.hanja.FROM_CARD"
+        /** With it, the part that was tapped when it is another shape of this card's kanji (亻 for 人). */
+        const val EXTRA_SHAPE = "com.ggumtak.hanja.SHAPE"
+        /** Taps closer together than this open one card, not two. */
+        const val OPEN_GAP_MS = 600L
         /** The scrolling part's share of the screen: the kanji rows, and with an AI answer or the chat open. */
         const val ROWS_FRACTION = 0.62f
         const val TALK_FRACTION = 0.82f
@@ -445,7 +449,7 @@ class LookupActivity : Activity() {
      */
     private fun keyboardFocus() {
         fun walk(v: View) {
-            if (v.isClickable && v !is EditText && v !== headerView && v !== focusSink) {
+            if ((v.isClickable || (v is LinkLine && v.hasLinks)) && v !is EditText && v !== headerView && v !== focusSink) {
                 v.isFocusable = true
                 v.defaultFocusHighlightEnabled = false
             }
@@ -1001,12 +1005,35 @@ class LookupActivity : Activity() {
         }
     }
 
-    /** Opens [ch] in a card of its own over this one; "←" or back returns here as it was. */
-    private fun openKanji(ch: String) {
+    private var openedAt = 0L
+
+    /**
+     * Opens [ch] in a card of its own over this one; "←" or back returns here as it was. [shape]: the part tapped,
+     * when the card opened is the full character it stands for.
+     */
+    private fun openKanji(ch: String, shape: String = ch) {
         if (ch == selection) return
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (now - openedAt < OPEN_GAP_MS) return
+        openedAt = now
         startActivity(Intent(this, LookupActivity::class.java)
             .putExtra(Intent.EXTRA_PROCESS_TEXT, ch)
-            .putExtra(EXTRA_FROM_CARD, true))
+            .putExtra(EXTRA_FROM_CARD, true)
+            .apply { if (shape != ch) putExtra(EXTRA_SHAPE, shape) })
+    }
+
+    /**
+     * Makes the part [piece] of [ch], written at [start], a link to its own card (PartLink), underlined, the tap
+     * area reaching to [end] (its note). A part without a card stays plain text.
+     */
+    private fun linkPart(s: SpannableStringBuilder, piece: String, note: String, ch: String, p: Parts, start: Int, end: Int) {
+        val to = PartLink.target(piece, note, ch, p.parts) { KanjiStore.get(it) != null } ?: return
+        s.setSpan(android.text.style.UnderlineSpan(), start, start + piece.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        s.setSpan(object : ClickableSpan() {
+            override fun onClick(widget: View) = openKanji(to, piece)
+            // The colours keep saying which part is the radical and which the sound.
+            override fun updateDrawState(ds: TextPaint) {}
+        }, start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
     }
 
     /** ☆ in the header: puts the word in the 단어장; … while it goes in, ★ once it is there. */
@@ -1080,7 +1107,8 @@ class LookupActivity : Activity() {
             }
             return
         }
-        if (!Prefs.vocabAuto(app)) return
+        // A kanji opened from another card is being read about, not looked up again: it must not add itself.
+        if (!Prefs.vocabAuto(app) || intent.getBooleanExtra(EXTRA_FROM_CARD, false)) return
         val n = Prefs.countLookup(app, key)
         if (n < VocabNote.AUTO_AFTER || !AnkiBridge.granted(app)) return
         main.post {
@@ -1502,6 +1530,12 @@ class LookupActivity : Activity() {
             addView(dictPill, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT).apply { leftMargin = dp(8f) })
         })
+        intent.getStringExtra(EXTRA_SHAPE)?.takeIf { ch == selection }?.let { shape ->
+            col.addView(label("누른 $shape 부분은 ${ch}의 다른 모양입니다", 13f, pal.sub).apply {
+                japanese()
+                setPadding(0, dp(3f), 0, 0)
+            })
+        }
         if (k != null) {
             // The plain-Korean meanings and the Korean traditional form, small, under the 훈음.
             val old = listOfNotNull(
@@ -1805,14 +1839,19 @@ class LookupActivity : Activity() {
     }
 
     /** "음  メイ(메-) · ミョウ(묘-)": a small label column, then the readings in the Japanese font. */
-    private fun readingRow(name: String, value: CharSequence, sp: Float = 17f): LinearLayout = LinearLayout(this).apply {
+    private fun readingRow(
+        name: String, value: CharSequence, sp: Float = 17f, view: TextView = TextView(this)
+    ): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
         setPadding(0, dp(6f), 0, dp(2f))
         addView(label(name, 13f, pal.accent, bold = true).apply {
             minWidth = nameWidth(paint)
             setPadding(0, dp(if (sp >= 17f) 2f else 1f), 0, 0)
         })
-        addView(label(value, sp, pal.text).apply {
+        addView(view.apply {
+            text = value
+            textSize = sp
+            setTextColor(pal.text)
             japanese()
             setLineSpacing(0f, 1.22f)
         }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
@@ -1829,7 +1868,8 @@ class LookupActivity : Activity() {
 
     /**
      * What helps the kanji stick, in the order a learner uses it: its parts with the radical and the sound part in the
-     * colours of the drawing and the radical's name after them (구성; a tap lists other kanji with that radical), the
+     * colours of the drawing and the radical's name after them (구성; a tap on a part opens its own card, and so on
+     * down; a tap on the rest lists other kanji with that radical), the
      * memory story (외우기), the kanji to learn with it (확장) and those mistaken for it (닮은꼴), each compared side by
      * side on a tap, and last, folded, how it really came to be (유래).
      */
@@ -1845,7 +1885,7 @@ class LookupActivity : Activity() {
             val kosei = origin?.kosei?.takeIf { !none }?.let(Kosei::parse)
                 ?.takeIf { p.parts.size >= 2 || origin.kosei.startsWith("!") }
             if (!none) shownKosei = kosei
-            val baseParts = if (!none) (kosei?.let { koseiText(p, it, k) } ?: partsText(p)) else null
+            val baseParts = if (!none) (kosei?.let { koseiText(ch, p, it, k) } ?: partsText(ch, p)) else null
             val r = PartsStore.radical(p)
             // A tap lists other easy kanji with this radical, so its name becomes a rule (氵: 池 海 泳 …).
             val mates = if (r != null) PartsStore.sameRadical(p, ch) else emptyList()
@@ -1860,26 +1900,29 @@ class LookupActivity : Activity() {
             }
             val closedLine = buildLine(open = false)
             if (closedLine.isNotEmpty()) {
-                val row = readingRow("구성", closedLine, 15f)
+                val line = LinkLine(this)
+                val row = readingRow("구성", closedLine, 15f, line)
+                // The row's padding belongs to its views, so a tap just above or under a part still hits it.
+                for (i in 0 until row.childCount) row.getChildAt(i).apply {
+                    setPadding(0, paddingTop + dp(8f), 0, dp(8f))
+                }
+                row.setPadding(0, 0, 0, 0)
+                line.minimumHeight = dp(44f)
                 col.addView(row)
                 if (mates.isNotEmpty()) {
                     val openLine = buildLine(open = true)
-                    val valueView = row.getChildAt(1) as TextView
                     val list = readingRow("", "", 14.5f).apply { visibility = View.GONE }
-                    row.minimumHeight = dp(44f)
-                    row.setPadding(0, dp(8f), 0, dp(8f))
                     row.background = selectableBackground()
-                    row.contentDescription = "같은 부수의 한자 보기"
                     row.setOnClickListener {
                         if (list.visibility == View.VISIBLE) {
                             list.visibility = View.GONE
-                            valueView.text = closedLine
+                            line.text = closedLine
                             return@setOnClickListener
                         }
                         val text = list.getChildAt(1) as TextView
                         if (text.text.isEmpty()) text.text = matesText(radicalShape(p, r!!), r, mates)
                         list.visibility = View.VISIBLE
-                        valueView.text = openLine
+                        line.text = openLine
                     }
                     col.addView(list)
                 }
@@ -2101,7 +2144,7 @@ class LookupActivity : Activity() {
      * ("旦(아침 단 · 안에 부수 日)", "涂(… · 안에 소리 余)") instead of taking the radical's name, and a part that is
      * both the radical and the sound part says both ("刂(칼 · 부수 · 소리)"), as the colour can show only one.
      */
-    private fun partsText(p: Parts): CharSequence? {
+    private fun partsText(ch: String, p: Parts): CharSequence? {
         if (p.parts.size < 2) return null
         val s = SpannableStringBuilder()
         // A few parts are rare characters the phone's fonts lack (傷's 𬀷): their full form or the pieces they are
@@ -2114,12 +2157,13 @@ class LookupActivity : Activity() {
             if (i > 0) s.append(" + ")
             val start = s.length
             val pieces = part.original.split('+').filter { it.isNotEmpty() }
-            s.append(when {
-                drawable(part.element) -> part.element
-                pieces.size == 1 && drawable(part.original) -> part.original
-                pieces.size > 1 && pieces.all(::drawable) -> pieces.joinToString("+")
-                else -> "부품"
-            })
+            val shown = when {
+                drawable(part.element) -> listOf(part.element)
+                pieces.isNotEmpty() && pieces.all(::drawable) -> pieces
+                else -> emptyList()
+            }
+            s.append(if (shown.isEmpty()) "부품" else shown.joinToString("+"))
+            val shapeEnd = s.length
             val color = when {
                 part.radical -> pal.accent
                 part.sound -> pal.sound
@@ -2158,6 +2202,7 @@ class LookupActivity : Activity() {
                 s.setSpan(ForegroundColorSpan(pal.sub), from, s.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                 s.setSpan(RelativeSizeSpan(0.85f), from, s.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             }
+            linkParts(s, shown, gloss, ch, p, start, shapeEnd)
         }
         return s
     }
@@ -2167,7 +2212,7 @@ class LookupActivity : Activity() {
      * accent colour and sound parts in blue, as in the stroke drawing. A part that is both the radical and the sound
      * part also says 부수; a part that only holds the radical says so when its note does not.
      */
-    private fun koseiText(p: Parts, units: List<Kosei.Unit>, k: Kanji?): CharSequence {
+    private fun koseiText(ch: String, p: Parts, units: List<Kosei.Unit>, k: Kanji?): CharSequence {
         val s = SpannableStringBuilder()
         // This kanji's own on readings: a sound part whose reading is not among them shows the one it has now.
         val on = k?.let { KanjiText.onReadings(it.on, 10) }.orEmpty()
@@ -2180,6 +2225,7 @@ class LookupActivity : Activity() {
             val start = s.length
             val shown = u.pieces.all(::drawable)
             s.append(if (shown) u.pieces.joinToString("+") else "부품")
+            val shapeEnd = s.length
             if (u.sound) s.setSpan(ForegroundColorSpan(pal.sound), start, s.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             if (u.radical) {
                 // Only the radical's piece when the unit is several (丸's 九+丶: 丶), else all of it.
@@ -2224,8 +2270,23 @@ class LookupActivity : Activity() {
                 s.setSpan(ForegroundColorSpan(pal.sub), from, s.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                 s.setSpan(RelativeSizeSpan(0.85f), from, s.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             }
+            linkParts(s, if (shown) u.pieces else emptyList(), u.note, ch, p, start, shapeEnd)
         }
         return s
+    }
+
+    /**
+     * Links the [pieces] just written from [start] ("目+八") to their cards. One piece takes its note along as tap
+     * area ("則(법칙 칙 · 소리 ソク)"); the note of several says nothing about which is meant, so it stays plain.
+     */
+    private fun linkParts(
+        s: SpannableStringBuilder, pieces: List<String>, note: String, ch: String, p: Parts, start: Int, shapeEnd: Int
+    ) {
+        var at = start
+        for (piece in pieces) {
+            linkPart(s, piece, note, ch, p, at, if (pieces.size == 1) s.length else minOf(at + piece.length, shapeEnd))
+            at += piece.length + 1
+        }
     }
 
     /** The first 훈음 of [ch] ("매양 매"), or empty. */
@@ -2530,7 +2591,7 @@ class LookupActivity : Activity() {
                 link?.setTextColor(pal.sub)
                 link?.text = "예문 생성 중…"
             }
-            val (json, problem) = client.json(Example.SYSTEM_PROMPT, Example.userPrompt(word, sentence), Example.SCHEMA, 2048)
+            val (json, problem) = client.json(Example.SYSTEM_PROMPT, Example.userPrompt(word, sentence), Example.SCHEMA, 4096)
             val list = json?.let { Example.parse(it) }.orEmpty()
             if (!client.cancelled && json != null && list.isNotEmpty()) Prefs.cacheExamples(app, word, sentence, json)
             main.post {

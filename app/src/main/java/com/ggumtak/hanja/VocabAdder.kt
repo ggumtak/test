@@ -15,7 +15,7 @@ object VocabAdder {
     class Outcome(val added: Boolean, val message: String, val already: Boolean = false)
 
     private const val SAMPLE_SCAN = 60
-    private const val MODEL = "claude-sonnet-5-5"
+    private const val MODEL = ClaudeClient.SONNET
     private val busy = HashSet<String>()
     private val activeClients = Collections.synchronizedSet(HashSet<ClaudeClient>())
 

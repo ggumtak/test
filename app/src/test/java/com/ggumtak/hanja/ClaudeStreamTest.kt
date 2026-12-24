@@ -47,4 +47,17 @@ class ClaudeStreamTest {
         assertTrue(ClaudeStream.httpError(500, "<html>").contains("서버"))
         assertTrue(ClaudeStream.httpError(400, """{"error":{"type":"invalid_request_error","message":"Your credit balance is too low"}}""").contains("크레딧"))
     }
+
+    @Test
+    fun readsTheJsonOfAStructuredAnswer() {
+        fun body(stop: String, vararg blocks: String) = """{"stop_reason":"$stop","content":[${blocks.joinToString(",")}]}"""
+        val thinking = """{"type":"thinking","thinking":""}"""
+        val json = """{"type":"text","text":"{\"a\":1}"}"""
+        assertEquals("{\"a\":1}", ClaudeStream.messageText(body("end_turn", thinking, json)).first)
+        // Only the last text block is the answer.
+        assertEquals("{\"a\":1}", ClaudeStream.messageText(body("end_turn", """{"type":"text","text":"{"}""", json)).first)
+        for (stop in listOf("refusal", "max_tokens", "schema_enforcement_failed")) {
+            assertEquals(null, ClaudeStream.messageText(body(stop, json)).first)
+        }
+    }
 }
