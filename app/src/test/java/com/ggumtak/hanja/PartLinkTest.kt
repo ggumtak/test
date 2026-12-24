@@ -39,6 +39,7 @@ class PartLinkTest {
         assertEquals("王", PartLink.target("王", "임금 왕", "皇", none, ::has))
         fun part(e: String, o: String) = listOf(Parts.Part(e, o, true, false))
         assertEquals("阜", PartLink.target("阝", "언덕", "陸", part("阝", "阜"), ::has))
+        assertEquals("邑", links("隣")["阝"])
         assertEquals("邑", PartLink.target("阝", "고을", "都", part("阝", "邑"), ::has))
     }
 

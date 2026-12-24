@@ -418,6 +418,8 @@ object PartLink {
      */
     fun target(piece: String, note: String, ch: String, parts: List<Parts.Part>, hasCard: (String) -> Boolean): String? {
         val full = FULL[piece] ?: when {
+            // 隣 is drawn with 阜 but was 鄰, and its line says 고을: the card must not say 언덕.
+            piece == "阝" && "고을" in note -> "邑"
             piece in BY_PART -> parts.firstOrNull { it.element == piece }?.original
             // 月 and 王 are kanji of their own (달, 임금), but as parts mostly 肉 (살) and 玉 (구슬): the note tells.
             piece == "月" && FLESH.containsMatchIn(note) -> "肉"
