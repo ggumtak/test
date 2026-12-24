@@ -13,15 +13,24 @@ class ClaudeRequestTest {
     @Test
     fun lowEffortTurnsThinkingOffWhereTheModelAllowsIt() {
         assertEquals("disabled", ClaudeRequest.thinking("claude-haiku-5-5", "low").getString("type"))
-        assertEquals("between_tools", ClaudeRequest.thinking("claude-sonnet-5-5", "low").getString("type"))
-        // Opus 5.5 rejects disabled thinking at every effort: it stays adaptive.
-        assertEquals("adaptive", ClaudeRequest.thinking("claude-opus-5-5", "low").getString("type"))
+        // Sonnet and Opus 5.6 reject every "off" setting: they stay adaptive.
+        assertEquals("adaptive", ClaudeRequest.thinking("claude-sonnet-5-6", "low").getString("type"))
+        assertEquals("adaptive", ClaudeRequest.thinking("claude-opus-5-6", "low").getString("type"))
         for (m in ClaudeClient.CHAT_MODELS.map { it.first }) {
             assertEquals("adaptive", ClaudeRequest.thinking(m, "medium").getString("type"))
             assertEquals("adaptive", ClaudeRequest.thinking(m, "high").getString("type"))
-            // Only the type: between_tools takes no other field.
             assertEquals(1, ClaudeRequest.thinking(m, "low").length())
         }
+    }
+
+    @Test
+    fun aModelChosenBeforeMovesToTheNewVersionOfTheSameLine() {
+        assertEquals("claude-sonnet-5-6", ClaudeClient.chatModel(null))
+        assertEquals("claude-sonnet-5-6", ClaudeClient.chatModel("claude-sonnet-5-5"))
+        assertEquals("claude-opus-5-6", ClaudeClient.chatModel("claude-opus-5-5"))
+        assertEquals("claude-haiku-5-5", ClaudeClient.chatModel("claude-haiku-4-5"))
+        for ((id, _) in ClaudeClient.CHAT_MODELS) assertEquals(id, ClaudeClient.chatModel(id))
+        assertEquals("claude-sonnet-5-6", ClaudeClient.chatModel("something-else"))
     }
 
     @Test
@@ -44,18 +53,18 @@ class ClaudeRequestTest {
 
     @Test
     fun chatStreamsWithFallbackAndCachesTheConversation() {
-        val b = ClaudeRequest.body("claude-sonnet-5-5", "sys", user, "medium", 4096, true, null, true, true)
+        val b = ClaudeRequest.body("claude-sonnet-5-6", "sys", user, "medium", 4096, true, null, true, true)
         assertTrue(b.getBoolean("stream"))
         assertEquals("default", b.getString("fallbacks"))
         assertEquals("ephemeral", b.getJSONObject("cache_control").getString("type"))
         assertFalse(b.getJSONObject("output_config").has("format"))
-        assertTrue(ClaudeRequest.fallback("claude-sonnet-5-5"))
-        assertTrue(ClaudeRequest.fallback("claude-opus-5-5"))
+        assertTrue(ClaudeRequest.fallback("claude-sonnet-5-6"))
+        assertTrue(ClaudeRequest.fallback("claude-opus-5-6"))
     }
 
     @Test
     fun plainRequestIsTheEarlierShape() {
-        val b = ClaudeRequest.body("claude-sonnet-5-5", "sys", user, "low", 4096, true, null, true, true, plain = true)
+        val b = ClaudeRequest.body("claude-sonnet-5-6", "sys", user, "low", 4096, true, null, true, true, plain = true)
         assertEquals("adaptive", b.getJSONObject("thinking").getString("type"))
         assertEquals("sys", b.getString("system"))
         assertFalse(b.has("cache_control"))

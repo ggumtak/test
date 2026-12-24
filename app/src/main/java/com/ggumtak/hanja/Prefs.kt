@@ -19,11 +19,8 @@ object Prefs {
     private const val AUTO_CONTEXT = "auto_context"
     private const val CHAT_MODEL = "chat_model"
 
-    /** The model for 질문, Claude 설명 and 예문; Sonnet 5.5 unless changed. */
-    fun chatModel(ctx: Context): String {
-        val m = settings(ctx).getString(CHAT_MODEL, null)
-        return m?.takeIf { id -> ClaudeClient.CHAT_MODELS.any { it.first == id } } ?: "claude-sonnet-5-5"
-    }
+    /** The model for 질문, Claude 설명 and 예문; Sonnet unless changed. */
+    fun chatModel(ctx: Context): String = ClaudeClient.chatModel(settings(ctx).getString(CHAT_MODEL, null))
 
     fun setChatModel(ctx: Context, model: String) {
         settings(ctx).edit().putString(CHAT_MODEL, model).apply()

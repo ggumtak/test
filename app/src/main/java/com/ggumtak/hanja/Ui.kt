@@ -1,10 +1,19 @@
 package com.ggumtak.hanja
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.Configuration
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
+import android.text.Spanned
+import android.text.style.ClickableSpan
 import android.util.TypedValue
+import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.View
 import android.widget.ScrollView
 import android.widget.TextView
@@ -85,5 +94,103 @@ class CappedScrollView(ctx: Context, fraction: Float) : ScrollView(ctx) {
         val size = View.MeasureSpec.getSize(heightMeasureSpec)
         val cap = if (View.MeasureSpec.getMode(heightMeasureSpec) == View.MeasureSpec.UNSPECIFIED) maxPx else minOf(size, maxPx)
         super.onMeasure(widthMeasureSpec, View.MeasureSpec.makeMeasureSpec(cap, View.MeasureSpec.AT_MOST))
+    }
+}
+
+/**
+ * A line of text whose ClickableSpans open on a tap, while a tap anywhere else goes on to the row it is in (a TextView
+ * with a movement method would keep every tap). With a keyboard: Tab to the line, ←→ between its links, Enter opens.
+ */
+class LinkLine(ctx: Context) : TextView(ctx) {
+    private class Link(val span: ClickableSpan, val start: Int, val end: Int)
+
+    private var links: List<Link> = emptyList()
+    /** The link under the finger, or the one chosen with the keyboard: drawn on a tinted ground. */
+    private var touched: Link? = null
+    private var chosen = 0
+    private val shape = Path()
+    private val tint = Paint().apply {
+        color = if (Palette(ctx).dark) 0x33FFFFFF else 0x1F000000
+    }
+
+    val hasLinks: Boolean get() = links.isNotEmpty()
+
+    override fun onTextChanged(text: CharSequence?, start: Int, before: Int, count: Int) {
+        super.onTextChanged(text, start, before, count)
+        touched = null
+        val s = text as? Spanned
+        links = s?.getSpans(0, s.length, ClickableSpan::class.java).orEmpty()
+            .map { Link(it, s!!.getSpanStart(it), s.getSpanEnd(it)) }.sortedBy { it.start }
+    }
+
+    /** The link at (or within a finger's slack beside) this point of its text line. */
+    private fun linkAt(x: Float, y: Float): Link? {
+        val l = layout ?: return null
+        val line = l.getLineForVertical((y - extendedPaddingTop).toInt())
+        val from = l.getLineStart(line)
+        val to = l.getLineVisibleEnd(line)
+        val tx = x - compoundPaddingLeft
+        fun distance(k: Link): Float {
+            val a = maxOf(k.start, from)
+            val b = minOf(k.end, to)
+            if (a >= b) return Float.MAX_VALUE
+            val left = l.getPrimaryHorizontal(a)
+            val right = if (b == to) l.getLineRight(line) else l.getPrimaryHorizontal(b)
+            return maxOf(left - tx, tx - right, 0f)
+        }
+        return links.minByOrNull(::distance)?.takeIf { distance(it) <= context.dp(8f) }
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> touched = linkAt(event.x, event.y) ?: return false
+            MotionEvent.ACTION_UP -> {
+                val hit = touched
+                touched = null
+                if (hit != null && event.y >= 0 && event.y <= height && linkAt(event.x, event.y) === hit) hit.span.onClick(this)
+            }
+            MotionEvent.ACTION_CANCEL -> touched = null
+            else -> return true
+        }
+        invalidate()
+        return true
+    }
+
+    override fun onFocusChanged(focused: Boolean, direction: Int, previouslyFocusedRect: Rect?) {
+        super.onFocusChanged(focused, direction, previouslyFocusedRect)
+        if (focused) chosen = if (direction == View.FOCUS_BACKWARD || direction == View.FOCUS_LEFT) links.size - 1 else 0
+        invalidate()
+    }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        val step = when (keyCode) {
+            KeyEvent.KEYCODE_DPAD_LEFT -> -1
+            KeyEvent.KEYCODE_DPAD_RIGHT -> 1
+            KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_DPAD_CENTER -> 0
+            else -> return super.onKeyDown(keyCode, event)
+        }
+        // Past the first or last link the arrow moves on to the next part of the card.
+        val link = links.getOrNull(chosen + step) ?: return super.onKeyDown(keyCode, event)
+        if (step == 0) {
+            if (event.repeatCount == 0) link.span.onClick(this)
+        } else {
+            chosen += step
+            invalidate()
+        }
+        return true
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        val k = touched ?: if (isFocused) links.getOrNull(chosen) else null
+        val l = layout
+        if (k != null && l != null && k.end <= l.text.length) {
+            canvas.save()
+            canvas.translate(compoundPaddingLeft.toFloat(), extendedPaddingTop.toFloat())
+            l.getSelectionPath(k.start, k.end, shape)
+            canvas.drawPath(shape, tint)
+            canvas.restore()
+        }
+        super.onDraw(canvas)
     }
 }

@@ -33,7 +33,7 @@ class ClaudeClient(private val apiKey: String, private val model: String = MODEL
      */
     fun run(system: String, messages: JSONArray, effort: String, conversation: Boolean = false, onText: (String) -> Unit): String? =
         attempt({ it }) { fallback, plain ->
-            stream(ClaudeRequest.body(model, system, messages, effort, 4096, true, null, fallback, conversation, plain), fallback, plain, onText)
+            stream(ClaudeRequest.body(model, system, messages, effort, ANSWER_TOKENS, true, null, fallback, conversation, plain), fallback, plain, onText)
         }
 
     /**
@@ -170,12 +170,30 @@ class ClaudeClient(private val apiKey: String, private val model: String = MODEL
         private val plainOnly: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
         private const val OFFLINE = "네트워크에 연결할 수 없습니다. 인터넷 연결을 확인해 주세요."
 
+        /** Room for a streamed answer and the thinking before it, which counts too (Sonnet 5.6 and Opus always think). */
+        private const val ANSWER_TOKENS = 12_000
+
+        const val SONNET = "claude-sonnet-5-6"
+        const val OPUS = "claude-opus-5-6"
+
         /** The chat / 설명 models offered in the settings: id to label. */
         val CHAT_MODELS = listOf(
-            "claude-haiku-5-5" to "Haiku 5.5 · 빠르고 저렴 (약 1원)",
-            "claude-sonnet-5-5" to "Sonnet 5.5 · 균형 잡힘 (약 15~30원)",
-            "claude-opus-5-5" to "Opus 5.5 · 최고 품질, 느림 (약 30~60원)",
+            MODEL to "Haiku 5.5 · 빠르고 저렴 (약 1원)",
+            SONNET to "Sonnet 5.6 · 균형 잡힘 (약 15~30원)",
+            OPUS to "Opus 5.6 · 최고 품질, 느림 (약 30~60원)",
         )
+
+        /**
+         * The model to use for the [saved] choice: a choice made in an earlier build moves to today's model of the same
+         * line (claude-opus-5-5 → [OPUS]), so an update never changes which one the user picked; [SONNET] when
+         * nothing (or nothing known) was chosen.
+         */
+        fun chatModel(saved: String?): String {
+            if (saved == null) return SONNET
+            val ids = CHAT_MODELS.map { it.first }
+            fun line(id: String) = id.removePrefix("claude-").substringBefore('-')
+            return ids.firstOrNull { it == saved } ?: ids.firstOrNull { line(it) == line(saved) } ?: SONNET
+        }
 
         private const val WARM_GAP_NS = 30_000_000_000L
         private val warmedAtNs = java.util.concurrent.atomic.AtomicLong(System.nanoTime() - WARM_GAP_NS)
@@ -210,14 +228,13 @@ object ClaudeRequest {
 
     /**
      * The fastest thinking setting [model] allows at [effort]. At low effort no thinking at all where the model
-     * permits it (Haiku 5.5: disabled; Sonnet 5.5: between_tools, its "no thinking" setting): the answer starts at
-     * once. Opus 5.5 cannot turn thinking off, so it thinks adaptively at low effort. Higher effort: adaptive.
+     * permits it (Haiku 5.5: disabled): the answer starts at once. Sonnet 5.6 and Opus 5.6 reject every "off"
+     * setting, so they think adaptively, briefly at low effort. Higher effort: adaptive.
      */
     fun thinking(model: String, effort: String): JSONObject {
         val type = when {
             effort != "low" -> "adaptive"
-            model == "claude-haiku-5-5" -> "disabled"
-            model == "claude-sonnet-5-5" -> "between_tools"
+            model == ClaudeClient.MODEL -> "disabled"
             else -> "adaptive"
         }
         return JSONObject().put("type", type)
@@ -289,14 +306,14 @@ object ClaudeStream {
         when (o.optString("stop_reason")) {
             "refusal" -> return null to "Claude가 이 요청에 답하지 못했습니다."
             "max_tokens" -> return null to "응답이 길어 끊겼습니다."
+            // Sonnet / Opus 5.6: the answer did not follow the schema, so it must not be parsed.
+            "schema_enforcement_failed" -> return null to "응답을 처리하지 못했습니다."
         }
         val content = o.optJSONArray("content") ?: return null to "응답을 처리하지 못했습니다."
-        val sb = StringBuilder()
-        for (i in 0 until content.length()) {
-            val b = content.optJSONObject(i) ?: continue
-            if (b.optString("type") == "text") sb.append(b.optString("text"))
-        }
-        return if (sb.isEmpty()) null to "응답을 처리하지 못했습니다." else sb.toString() to null
+        // The JSON is the last text block: an earlier one can hold an unfinished attempt.
+        val text = (content.length() - 1 downTo 0).asSequence().mapNotNull { content.optJSONObject(it) }
+            .filter { it.optString("type") == "text" }.map { it.optString("text") }.firstOrNull { it.isNotBlank() }
+        return if (text == null) null to "응답을 처리하지 못했습니다." else text to null
     }
 
     /** Null when the answer is complete, else a note to show under it. */

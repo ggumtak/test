@@ -396,6 +396,42 @@ object Kosei {
 }
 
 /**
+ * Which kanji's card a tap on a part in the 구성 line opens. Mostly the part itself (側's 則); a part squeezed into a
+ * side form has no 유래 of its own, so it opens the character it stands for (亻 → 人, 刂 → 刀).
+ */
+object PartLink {
+    /** Side forms and the character that explains them, whatever kanji they are in. */
+    private val FULL = mapOf(
+        "亻" to "人", "刂" to "刀", "忄" to "心", "⺗" to "心", "扌" to "手", "氵" to "水", "氺" to "水", "灬" to "火",
+        "爫" to "爪", "犭" to "犬", "礻" to "示", "耂" to "老", "衤" to "衣", "飠" to "食", "⺷" to "羊", "𩵋" to "魚",
+        "𦥑" to "臼", "眞" to "真", "㑒" to "僉", "夹" to "夾", "兹" to "茲", "戋" to "戔",
+    )
+
+    /** The same shape for different characters: parts.tsv says which it is here (阝: 阜 or 邑, 冫: 氷 or 水). */
+    private val BY_PART = setOf("阝", "冫")
+
+    private val FLESH = Regex("살|고기|몸|肉")
+
+    /**
+     * The kanji to open for [piece], a part of [ch] ([parts]: its parts in parts.tsv) that the line explains with
+     * [note]; null when there is nothing to open: no card data ([hasCard]) or [ch] itself.
+     */
+    fun target(piece: String, note: String, ch: String, parts: List<Parts.Part>, hasCard: (String) -> Boolean): String? {
+        val full = FULL[piece] ?: when {
+            // 隣 is drawn with 阜 but was 鄰, and its line says 고을: the card must not say 언덕.
+            piece == "阝" && "고을" in note -> "邑"
+            piece in BY_PART -> parts.firstOrNull { it.element == piece }?.original
+            // 月 and 王 are kanji of their own (달, 임금), but as parts mostly 肉 (살) and 玉 (구슬): the note tells.
+            piece == "月" && FLESH.containsMatchIn(note) -> "肉"
+            piece == "王" && "구슬" in note -> "玉"
+            else -> null
+        }
+        val to = full?.takeIf { it.isNotEmpty() && hasCard(it) } ?: piece
+        return to.takeIf { it != ch && hasCard(it) }
+    }
+}
+
+/**
  * SVG path data (KanjiVG uses M m C c S s; the AnimCJK outlines M m c q z) as absolute segments, so the view can
  * turn them into a Path and the parsing can be tested without Android.
  */
